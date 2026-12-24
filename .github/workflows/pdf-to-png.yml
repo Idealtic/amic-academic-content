@@ -16,9 +16,11 @@ permissions:
 jobs:
   convert:
     runs-on: ubuntu-latest
+    outputs:
+      pages: ${{ steps.convert.outputs.pages }}
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -56,7 +58,7 @@ jobs:
             done < "$changed_paths"
           fi
 
-          converted=false
+          mkdir -p png-output
           for source in posts/*/main.tex; do
             [[ -f "$source" ]] || continue
             post_dir=${source%/main.tex}
@@ -74,17 +76,44 @@ jobs:
             output_dir="png-output/$post_dir/main"
             mkdir -p "$output_dir"
             pdftoppm -png -r 250 "$build_dir/main.pdf" "$output_dir/page"
-            converted=true
+            for image in "$output_dir"/page-*.png; do
+              mv -- "$image" "png-output/$post_name-${image##*/}"
+            done
           done
 
-          echo "converted=$converted" >> "$GITHUB_OUTPUT"
-          if [[ "$converted" == false ]]; then
+          pages=$(find png-output -maxdepth 1 -type f -name '*.png' -printf '%f\0' |
+            jq -Rsc 'split("\u0000") | map(select(length > 0))')
+          echo "pages=$pages" >> "$GITHUB_OUTPUT"
+          if [[ "$pages" == '[]' ]]; then
             echo 'No posts to build.'
           fi
 
-      - name: Upload PNGs
-        if: steps.convert.outputs.converted == 'true'
-        uses: actions/upload-artifact@v4
+      - name: Stage PNGs for individual uploads
+        if: steps.convert.outputs.pages != '[]'
+        uses: actions/upload-artifact@v7
         with:
-          name: pdf-pages
-          path: png-output/
+          name: png-staging
+          path: png-output/*.png
+          retention-days: 1
+
+  publish-png:
+    needs: convert
+    if: needs.convert.outputs.pages != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        page: ${{ fromJSON(needs.convert.outputs.pages) }}
+    steps:
+      - name: Download staged PNGs
+        uses: actions/download-artifact@v8
+        with:
+          name: png-staging
+          path: staged-pngs
+
+      - name: Publish PNG
+        uses: actions/upload-artifact@v7
+        with:
+          path: staged-pngs/${{ matrix.page }}
+          archive: false
+          if-no-files-found: error

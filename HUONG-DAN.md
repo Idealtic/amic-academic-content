@@ -47,11 +47,11 @@ git push origin main
 
 ## 4. Tải ảnh PNG
 
-Khi bạn push thay đổi mã nguồn hoặc tài nguyên của bài lên `main`, workflow **Build LaTeX to PNG** biên dịch bài bằng LuaLaTeX rồi xuất ảnh PNG. File `.github/workflows/pdf-to-png.yml` cần có trên `main`.
+**Workflow tự chạy sau khi push.** Khi bạn push mã nguồn hoặc tài nguyên của bài trong `posts/` lên `main`, **Build LaTeX to PNG** tự biên dịch bài bằng LuaLaTeX rồi xuất PNG. Lần push đầu tiên có cả workflow và `posts/00_test/main.tex` cũng tự kích hoạt.
 
 1. Mở tab **Actions** của repo và chọn **Build LaTeX to PNG**.
 2. Mở lượt chạy tương ứng với lần cập nhật `main`.
-3. Khi lượt chạy thành công, tải **pdf-pages** trong mục **Artifacts** và giải nén.
-4. Mở thư mục `posts/01_openai-math/main/` trong bản giải nén để lấy ảnh từng trang ở 250 DPI.
+3. Trong mục **Artifacts**, bấm vào từng file PNG để mở hoặc tải trực tiếp, ví dụ `01_openai-math-page-1.png`. Mỗi trang là một ảnh ở 250 DPI.
+4. Bỏ qua **png-staging**. Đây là gói tạm để chuyển ảnh giữa các bước xử lý và tự hết hạn sau một ngày.
 
-Để biên dịch lại toàn bộ bài, vào **Actions → Build LaTeX to PNG → Run workflow**, chọn nhánh `main` rồi bấm **Run workflow**. Workflow tìm các bài có file `posts/<ten-bai>/main.tex`.
+Chỉ dùng **Run workflow** nếu muốn biên dịch lại toàn bộ bài mà không cần push. Vào **Actions → Build LaTeX to PNG → Run workflow**, chọn nhánh `main` rồi bấm **Run workflow**.
