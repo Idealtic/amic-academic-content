@@ -1,0 +1,90 @@
+name: Build LaTeX to PNG
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'posts/**'
+      - '!posts/**/*.pdf'
+      - 'templates/logo.jpg'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  convert:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install LuaLaTeX and Poppler
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y latexmk lmodern texlive-luatex texlive-latex-extra \
+            texlive-pictures texlive-lang-other poppler-utils
+
+      - name: Build posts and export PNGs
+        id: convert
+        shell: bash
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          changed_paths="$RUNNER_TEMP/latex-changed-paths"
+          declare -A changed_posts=()
+          build_all=true
+
+          if [[ "$GITHUB_EVENT_NAME" == push ]] &&
+             git cat-file -e "${BEFORE_SHA}^{commit}" 2>/dev/null; then
+            build_all=false
+            git diff --name-only -z --no-renames "$BEFORE_SHA" "$GITHUB_SHA" \
+              -- posts/ templates/logo.jpg > "$changed_paths"
+            while IFS= read -r -d '' path; do
+              case "$path" in
+                templates/logo.jpg) build_all=true ;;
+                *.pdf) ;;
+                posts/*/*)
+                  relative_path=${path#posts/}
+                  changed_posts["${relative_path%%/*}"]=1
+                  ;;
+              esac
+            done < "$changed_paths"
+          fi
+
+          converted=false
+          for source in posts/*/main.tex; do
+            [[ -f "$source" ]] || continue
+            post_dir=${source%/main.tex}
+            post_name=${post_dir#posts/}
+            if [[ "$build_all" == false && -z "${changed_posts[$post_name]:-}" ]]; then
+              continue
+            fi
+
+            build_dir=$(mktemp -d "$RUNNER_TEMP/latex-build.XXXXXX")
+            (
+              cd "$post_dir"
+              latexmk -lualatex -interaction=nonstopmode -halt-on-error \
+                -outdir="$build_dir" main.tex
+            )
+            output_dir="png-output/$post_dir/main"
+            mkdir -p "$output_dir"
+            pdftoppm -png -r 250 "$build_dir/main.pdf" "$output_dir/page"
+            converted=true
+          done
+
+          echo "converted=$converted" >> "$GITHUB_OUTPUT"
+          if [[ "$converted" == false ]]; then
+            echo 'No posts to build.'
+          fi
+
+      - name: Upload PNGs
+        if: steps.convert.outputs.converted == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: pdf-pages
+          path: png-output/
