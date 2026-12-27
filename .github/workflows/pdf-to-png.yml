@@ -38,11 +38,26 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Detect Ubuntu codename
+        id: os
+        run: echo "codename=$(. /etc/os-release && echo "$VERSION_CODENAME")" >> "$GITHUB_OUTPUT"
+
+      - name: Cache apt packages
+        uses: actions/cache@v5
+        with:
+          path: /var/cache/apt/archives
+          key: apt-${{ runner.os }}-${{ steps.os.outputs.codename }}-latex-v1
+
       - name: Install LuaLaTeX and Poppler
         run: |
+          sudo rm -f /etc/apt/apt.conf.d/docker-clean
           sudo apt-get update
-          sudo apt-get install -y latexmk lmodern texlive-luatex texlive-latex-extra \
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y \
+            -o APT::Keep-Downloaded-Packages=true \
+            latexmk lmodern texlive-luatex texlive-latex-extra \
             texlive-pictures texlive-lang-other poppler-utils
+          sudo rm -rf /var/cache/apt/archives/lock /var/cache/apt/archives/partial
+          sudo chmod -R a+rX /var/cache/apt/archives
 
       - name: Build posts and export artifacts
         id: convert
