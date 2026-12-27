@@ -8,7 +8,18 @@ on:
       - 'posts/**'
       - '!posts/**/*.pdf'
       - 'templates/logo.jpg'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'posts/**'
+      - '!posts/**/*.pdf'
+      - 'templates/logo.jpg'
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -17,6 +28,8 @@ jobs:
   convert:
     runs-on: ubuntu-latest
     outputs:
+      mode: ${{ steps.convert.outputs.mode }}
+      pdfs: ${{ steps.convert.outputs.pdfs }}
       pages: ${{ steps.convert.outputs.pages }}
     steps:
       - name: Check out repository
@@ -31,21 +44,39 @@ jobs:
           sudo apt-get install -y latexmk lmodern texlive-luatex texlive-latex-extra \
             texlive-pictures texlive-lang-other poppler-utils
 
-      - name: Build posts and export PNGs
+      - name: Build posts and export artifacts
         id: convert
         shell: bash
         env:
           BEFORE_SHA: ${{ github.event.before }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            mode=pdf
+          else
+            mode=png
+          fi
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+
           changed_paths="$RUNNER_TEMP/latex-changed-paths"
           declare -A changed_posts=()
           build_all=true
 
-          if [[ "$GITHUB_EVENT_NAME" == push ]] &&
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]] &&
+             git cat-file -e "${PR_BASE_SHA}^{commit}" 2>/dev/null &&
+             git cat-file -e "${PR_HEAD_SHA}^{commit}" 2>/dev/null; then
+            build_all=false
+            git diff --name-only -z --no-renames "${PR_BASE_SHA}...${PR_HEAD_SHA}" \
+              -- posts/ templates/logo.jpg > "$changed_paths"
+          elif [[ "$GITHUB_EVENT_NAME" == push ]] &&
              git cat-file -e "${BEFORE_SHA}^{commit}" 2>/dev/null; then
             build_all=false
             git diff --name-only -z --no-renames "$BEFORE_SHA" "$GITHUB_SHA" \
               -- posts/ templates/logo.jpg > "$changed_paths"
+          fi
+
+          if [[ "$build_all" == false ]]; then
             while IFS= read -r -d '' path; do
               case "$path" in
                 templates/logo.jpg) build_all=true ;;
@@ -58,7 +89,8 @@ jobs:
             done < "$changed_paths"
           fi
 
-          mkdir -p png-output
+          mkdir -p pdf-output png-output
+          built_posts=()
           for source in posts/*/main.tex; do
             [[ -f "$source" ]] || continue
             post_dir=${source%/main.tex}
@@ -73,32 +105,80 @@ jobs:
               latexmk -lualatex -interaction=nonstopmode -halt-on-error \
                 -outdir="$build_dir" main.tex
             )
-            output_dir="png-output/$post_dir/main"
-            mkdir -p "$output_dir"
-            pdftoppm -png -r 250 "$build_dir/main.pdf" "$output_dir/page"
-            for image in "$output_dir"/page-*.png; do
-              mv -- "$image" "png-output/$post_name-${image##*/}"
-            done
+            built_posts+=("$post_name")
+
+            if [[ "$mode" == pdf ]]; then
+              cp -- "$build_dir/main.pdf" "pdf-output/$post_name.pdf"
+            else
+              output_dir="png-output/$post_dir/main"
+              mkdir -p "$output_dir"
+              pdftoppm -png -r 250 "$build_dir/main.pdf" "$output_dir/page"
+              for image in "$output_dir"/page-*.png; do
+                mv -- "$image" "png-output/$post_name-${image##*/}"
+              done
+            fi
           done
 
+          pdfs=$(find pdf-output -maxdepth 1 -type f -name '*.pdf' -printf '%f\0' |
+            jq -Rsc 'split("\u0000") | map(select(length > 0))')
           pages=$(find png-output -maxdepth 1 -type f -name '*.png' -printf '%f\0' |
             jq -Rsc 'split("\u0000") | map(select(length > 0))')
+          echo "pdfs=$pdfs" >> "$GITHUB_OUTPUT"
           echo "pages=$pages" >> "$GITHUB_OUTPUT"
-          if [[ "$pages" == '[]' ]]; then
-            echo 'No posts to build.'
-          fi
+
+          {
+            echo "### Build mode: \`$mode\`"
+            if [[ ${#built_posts[@]} -eq 0 ]]; then
+              echo "No posts with \`main.tex\` to build."
+            else
+              for p in "${built_posts[@]}"; do
+                echo "- Built \`$p\`"
+              done
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Stage PDFs for individual uploads
+        if: steps.convert.outputs.mode == 'pdf' && steps.convert.outputs.pdfs != '[]'
+        uses: actions/upload-artifact@v7
+        with:
+          name: pdf-staging
+          path: pdf-output/*.pdf
+          retention-days: 1
 
       - name: Stage PNGs for individual uploads
-        if: steps.convert.outputs.pages != '[]'
+        if: steps.convert.outputs.mode == 'png' && steps.convert.outputs.pages != '[]'
         uses: actions/upload-artifact@v7
         with:
           name: png-staging
           path: png-output/*.png
           retention-days: 1
 
+  publish-pdf:
+    needs: convert
+    if: needs.convert.outputs.mode == 'pdf' && needs.convert.outputs.pdfs != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        pdf: ${{ fromJSON(needs.convert.outputs.pdfs) }}
+    steps:
+      - name: Download staged PDFs
+        uses: actions/download-artifact@v8
+        with:
+          name: pdf-staging
+          path: staged-pdfs
+
+      - name: Publish PDF
+        uses: actions/upload-artifact@v7
+        with:
+          path: staged-pdfs/${{ matrix.pdf }}
+          archive: false
+          retention-days: 7
+          if-no-files-found: error
+
   publish-png:
     needs: convert
-    if: needs.convert.outputs.pages != '[]'
+    if: needs.convert.outputs.mode == 'png' && needs.convert.outputs.pages != '[]'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false

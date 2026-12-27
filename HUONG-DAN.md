@@ -1,57 +1,110 @@
-# Từ bài LaTeX đến ảnh PNG trên GitHub
+# Quy trình viết bài (Fork → PR → Review → Merge)
 
-## 1. Clone repo lần đầu
+## 1. Fork và clone lần đầu (chỉ làm 1 lần)
 
-Mở terminal ở nơi bạn muốn lưu repo và chạy:
+1. Mở repo gốc `https://github.com/Idealtic/amic-academic-content`, bấm **Fork** (góc trên bên phải) → bấm **Create fork** để tạo bản sao về tài khoản GitHub của bạn.
+2. Clone **repo fork của bạn** về máy (thay `<username>` bằng tên tài khoản GitHub của bạn):
 
 ```bash
-git clone https://github.com/Idealtic/amic-academic-content.git
+git clone https://github.com/<username>/amic-academic-content.git
 cd amic-academic-content
 ```
 
-Sau khi clone, bạn đã ở nhánh `main`. Nếu đã clone từ trước, mở terminal trong thư mục repo và chạy `git pull --ff-only origin main` trước khi bắt đầu bài.
+> Mỗi người chỉ cần **Fork đúng 1 lần**. Các bài sau tiếp tục dùng lại repo fork và thư mục đã clone này.
 
-## 2. Soạn bài
+## 2. Đồng bộ fork trước mỗi bài mới
 
-1. Tạo thư mục bài trong `posts/`, ví dụ `posts/01_openai-math/`. Đặt số đầu trùng với cột STT trên Google Sheet. Mỗi người chỉ tạo hoặc sửa file trong thư mục bài của mình.
-2. Sao chép `templates/main.tex` vào thư mục bài và soạn bằng trình LaTeX bạn chọn. Giữ tên `main.tex` và lưu đủ ảnh minh họa cùng các file nguồn mà bài sử dụng.
-3. Nếu muốn xem trước PDF trên máy, chọn **LuaLaTeX** trong trình soạn thảo. GitHub Actions sẽ tự biên dịch từ mã nguồn đã push.
+Trước khi bắt đầu bài mới, luôn đồng bộ `main` của fork với repo CLB để tránh xung đột:
 
-## 3. Commit và push thẳng lên `main`
+1. Mở trang repo fork trên GitHub của bạn (`https://github.com/<username>/amic-academic-content`), nếu có nút **Sync fork** sáng lên thì bấm **Sync fork → Update branch**.
+2. Trên máy, chuyển về `main` và kéo bản mới nhất:
 
-Chạy các lệnh sau từ thư mục gốc của repo. Thay `01_openai-math` bằng tên thư mục bài của bạn.
+```bash
+git checkout main
+git pull --ff-only origin main
+```
+
+> Không sửa hay commit trực tiếp lên nhánh `main` của fork để các lần **Sync fork** về sau không bị lỗi.
+
+## 3. Tạo nhánh mới và soạn bài
+
+Mỗi bài viết làm trên một nhánh riêng tách từ `main`, đặt tên theo bài, ví dụ `post/01_openai-math`:
+
+```bash
+git checkout -b post/01_openai-math
+```
+
+1. Tạo thư mục bài trong `posts/`, ví dụ `posts/01_openai-math/` (đặt số đầu trùng cột STT trên Google Sheet). Mỗi người chỉ thêm hoặc sửa file trong thư mục bài của mình.
+2. Sao chép `templates/main.tex` vào thư mục bài và giữ tên `main.tex`. Lưu đủ ảnh minh họa và tài nguyên mà bài dùng ngay trong thư mục đó.
+3. Có thể biên dịch thử trên máy bằng **LuaLaTeX** để kiểm tra trước; khi mở PR, GitHub Actions cũng sẽ tự biên dịch bài ra PDF để reviewer xem.
+
+## 4. Đẩy nhánh lên fork và tạo Pull Request (PR)
+
+Chạy các lệnh sau từ thư mục gốc của repo (thay `01_openai-math` bằng tên bài của bạn):
 
 ```bash
 git add posts/01_openai-math/
-```
-
-Bước kiểm tra tùy chọn trước khi commit. Lệnh sau liệt kê các file sẽ được đưa vào commit.
-
-```bash
 git diff --cached --name-only
 ```
 
-Nếu kiểm tra, hãy xem danh sách có đúng mã nguồn và tài nguyên của bài bạn phụ trách. PDF được tạo tạm trong Actions và đã có trong `.gitignore`.
+Kiểm tra danh sách file sắp commit chỉ gồm mã nguồn `.tex` và tài nguyên trong `posts/01_openai-math/` (PDF và ảnh đầu ra đã nằm trong `.gitignore`).
 
 ```bash
 git commit -m "Thêm bài 01 OpenAI Math"
-git push origin main
+git push -u origin post/01_openai-math
 ```
 
-Nếu Git báo nhánh `main` trên GitHub đã có commit mới, cập nhật rồi push lại.
+Sau khi push, mở repo fork của bạn trên GitHub:
+
+1. Bấm **Compare & pull request** (hoặc **Contribute → Open pull request**).
+2. Kiểm tra đúng chiều gộp vào repo gốc:
+   - `base repository`: `Idealtic/amic-academic-content` (`base: main`)
+   - `head repository`: `<username>/amic-academic-content` (`compare: post/01_openai-math`)
+3. Điền tiêu đề bài và bấm **Create pull request**.
+
+## 5. Review PDF, chỉnh sửa và Merge vào `main`
+
+- **Kích hoạt build PDF trên PR:** Khi PR được tạo, GitHub Actions tự động biên dịch bài ra PDF mà không cần push PDF lên Git. *(Lưu ý: Với người **lần đầu tiên** gửi PR từ fork, chủ repo hoặc Collaborator cần bấm nút **Approve and run** ở phần Checks dưới PR để chạy lượt đầu.)*
+- **Xem bản PDF đã render:** Ở cuối trang PR mục **Checks**, chờ **Build LaTeX to PNG** báo xanh → bấm **Details → Artifacts** để tải trực tiếp file `<tên-bài>.pdf` (ví dụ `01_openai-math.pdf`, bỏ qua `pdf-staging`).
+- **Nhận xét:** Reviewer đối chiếu PDF rồi bình luận trực tiếp theo dòng trong tab **Files changed** (hoặc nhắn ở tab **Conversation**).
+- **Nếu cần sửa theo góp ý:** Tác giả làm việc tiếp trên **cùng nhánh `post/01_openai-math`** trên máy rồi push lên fork (PR và file PDF trên PR tự động cập nhật, không tạo PR mới):
 
 ```bash
-git pull --rebase origin main
-git push origin main
+git add posts/01_openai-math/
+git commit -m "Sửa bài 01 theo góp ý review"
+git push
 ```
 
-## 4. Tải ảnh PNG
+- **Nếu PR báo xung đột (conflict) với `main`:** Trên web GitHub vào repo fork của bạn bấm **Sync fork → Update branch**, sau đó trên máy chạy:
 
-**Workflow tự chạy sau khi push.** Khi bạn push mã nguồn hoặc tài nguyên của bài trong `posts/` lên `main`, **Build LaTeX to PNG** tự biên dịch bài bằng LuaLaTeX rồi xuất PNG. Lần push đầu tiên có cả workflow và `posts/00_test/main.tex` cũng tự kích hoạt.
+```bash
+git checkout post/01_openai-math
+git fetch origin
+git merge origin/main
+git push
+```
 
-1. Mở tab **Actions** của repo và chọn **Build LaTeX to PNG**.
-2. Mở lượt chạy tương ứng với lần cập nhật `main`.
-3. Trong mục **Artifacts**, bấm vào từng file PNG để mở hoặc tải trực tiếp, ví dụ `01_openai-math-page-1.png`. Mỗi trang là một ảnh ở 250 DPI.
-4. Bỏ qua **png-staging**. Đây là gói tạm để chuyển ảnh giữa các bước xử lý và tự hết hạn sau một ngày.
+- **Merge cuối cùng:** Chỉ **chủ repo và các Collaborator** mới có quyền chốt và bấm **Squash and merge** (hoặc **Merge pull request**) vào `main` của `Idealtic/amic-academic-content`.
+- **Dọn nhánh sau khi PR đã merge:** Bấm **Delete branch** trên PR (hoặc xóa trong repo fork), rồi trên máy chạy:
 
-Chỉ dùng **Run workflow** nếu muốn biên dịch lại toàn bộ bài mà không cần push. Vào **Actions → Build LaTeX to PNG → Run workflow**, chọn nhánh `main` rồi bấm **Run workflow**.
+```bash
+git checkout main
+git branch -d post/01_openai-math
+```
+
+*(Khi bắt đầu bài tiếp theo, quay lại bước 2 để **Sync fork** rồi mới tạo nhánh mới.)*
+
+## 6. Cơ chế chạy GitHub Actions và tải ảnh PNG
+
+Workflow `.github/workflows/pdf-to-png.yml` (**Build LaTeX to PNG**) tách thành 2 giai đoạn tự động:
+
+- **Trên PR (`pull_request` nhắm vào `main`):** Chỉ biên dịch bài thay đổi trong PR bằng LuaLaTeX để bắt lỗi và xuất file `<tên-bài>.pdf` vào **Artifacts** (lưu tạm 7 ngày, không đưa vào Git). Nếu tác giả push bản sửa mới khi lượt chạy cũ chưa xong, lượt cũ tự hủy để chạy bản mới nhất.
+- **Sau khi merge (`push` vào `main`):** Chỉ chạy khi chủ repo hoặc Collaborator bấm merge PR vào `main`, biên dịch lại bài vừa merge và xuất từng ảnh **PNG 250 DPI** cho người đăng page (không xuất PDF thừa).
+
+Cách tải ảnh PNG sau khi merge:
+
+1. Mở tab **Actions → Build LaTeX to PNG** trên `Idealtic/amic-academic-content`.
+2. Chọn lượt chạy mới nhất trên nhánh `main` ứng với PR vừa merge và chờ trạng thái **Success**.
+3. Trong mục **Artifacts**, mở hoặc tải từng ảnh như `01_openai-math-page-1.png`. Bỏ qua `png-staging` (gói tạm chuyển tiếp giữa các bước, tự xóa sau 1 ngày).
+
+Chỉ dùng **Actions → Build LaTeX to PNG → Run workflow → `main`** khi cần biên dịch lại toàn bộ các bài hiện có.
