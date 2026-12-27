@@ -1,0 +1,76 @@
+% !TeX program = lualatex
+\documentclass[12pt,a4paper]{article}
+
+\usepackage[margin=25mm]{geometry}
+\usepackage{fontspec}
+\setmainfont{Latin Modern Roman}
+\usepackage[vietnamese]{babel}
+\usepackage{setspace}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{graphicx,enumitem}
+\usepackage{eso-pic,tikz}
+\usepackage[unicode,hidelinks]{hyperref}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.6em}
+\setstretch{1.15}
+
+\newtheorem{dinhly}{Định lý}
+
+\title{Tổng các số lẻ liên tiếp}
+\author{Nguyễn Văn A}
+\date{24 tháng 12 năm 2026}
+
+\newcommand{\AMICWatermark}[1]{%
+  \AddToShipoutPictureBG{%
+    \AtPageCenter{%
+      \begin{tikzpicture}[overlay]
+        % Chỉnh opacity để đổi độ mờ và width để đổi kích thước logo.
+        \node[opacity=0.08, inner sep=0pt] at (0,0)
+          {\includegraphics[width=0.55\paperwidth]{#1}};
+      \end{tikzpicture}%
+    }%
+  }%
+}
+
+% Đường dẫn tính từ thư mục chạy LuaLaTeX.
+\IfFileExists{../../templates/logo.jpg}{%
+  \AMICWatermark{../../templates/logo.jpg}%
+}{%
+  \IfFileExists{templates/logo.jpg}{%
+    \AMICWatermark{templates/logo.jpg}%
+  }{%
+    \IfFileExists{logo.jpg}{%
+      \AMICWatermark{logo.jpg}%
+    }{%
+      \PackageWarningNoLine{amic-template}{AMIC logo not found}%
+    }%
+  }%
+}
+
+\begin{document}
+\maketitle
+
+\section{Mở đầu}
+
+Số lẻ dương thứ \(k\) có dạng \(2k-1\). Khi cộng lần lượt các số lẻ
+từ \(1\), ta thu được dãy \(1, 4, 9, 16, \ldots\).
+
+Ta có thể giải thích quy luật này bằng hiệu của hai số chính phương liên tiếp.
+
+\section{Kết quả}
+
+\begin{dinhly}
+Với mọi số nguyên dương \(n\), tổng của \(n\) số lẻ dương đầu tiên là
+\[
+  \sum_{k=1}^{n}(2k-1) = n^2.
+\]
+\end{dinhly}
+
+\begin{proof}
+Với mỗi \(k\), ta có \(2k-1 = k^2-(k-1)^2\). Khi cộng các hiệu này từ
+\(k=1\) đến \(k=n\), các số hạng ở giữa triệt tiêu từng cặp, chỉ còn
+\(n^2-0^2=n^2\).
+\end{proof}
+
+\end{document}
