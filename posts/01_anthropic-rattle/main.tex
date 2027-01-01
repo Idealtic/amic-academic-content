@@ -1,11 +1,10 @@
 % !TeX program = lualatex
-\documentclass[11pt,a4paper]{article}
+\documentclass[12pt,a4paper]{article}
 
 \usepackage[margin=25mm]{geometry}
 \usepackage{fontspec}
 \setmainfont{Latin Modern Roman}
 \usepackage[vietnamese]{babel}
-\usepackage{indentfirst}
 \usepackage{setspace}
 \usepackage{amsmath,amssymb}
 \usepackage{graphicx,enumitem}
@@ -17,9 +16,9 @@
 \usepackage{xcolor,listings}
 \usepackage[unicode,hidelinks]{hyperref}
 
-\setlength{\parindent}{1.5em}
-\setlength{\parskip}{4pt}
-\setstretch{1.14}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.55em}
+\setstretch{1.15}
 
 \lstdefinelanguage{Rattle}{
   morekeywords={pub,fn,requires,ensures,unsafe,let,mut,return,if,else,while,for,in,struct,enum,impl,trait,use,mod,where},
@@ -108,7 +107,7 @@ Kho mã nguồn \texttt{anthropics/rattle} gồm ba thành phần chính:
     Thư mục & Vai trò trong chuỗi kiểm chứng \\
     \midrule
     \texttt{rattle/} & Trình biên dịch Rattle, logic chương trình theo hướng RustBelt/Iris, thư viện chuẩn và các bản thử nghiệm. \\
-    \texttt{antt/} & AnTT: lý thuyết dependent types dạng khối lập phương và trình trợ lý chứng minh dùng để viết hợp đồng và kiểm tra chứng minh. \\
+    \texttt{antt/} & AnTT: lý thuyết kiểu khối lập phương (cubical type theory) và trình trợ lý chứng minh dùng để viết hợp đồng và kiểm tra chứng minh. \\
     \texttt{x86-model/} & Mô hình hình thức của bộ xử lý x86-TSO và tiến trình Linux, làm đích chứng minh cho mã máy đầu ra. \\
     \bottomrule
 \end{tabularx}
@@ -132,11 +131,11 @@ pub fn at(&self, index: usize) -> &T
 }
 \end{lstlisting}
 
-Ở các ngôn ngữ an toàn bộ nhớ thông thường, truy cập theo chỉ số cần chèn bounds check lúc chạy để tránh đọc ngoài vùng nhớ. Trong hàm \texttt{at} trên, phần thân dùng thẳng con trỏ thô trong khối \texttt{unsafe} mà không cần kiểm tra lúc chạy, bởi điều kiện \texttt{requires} đã buộc mọi nơi gọi hàm phải chứng minh sẵn $\text{index} < \text{length}(\text{self.now})$ ngay ở bước biên dịch. Nhờ vậy, kiểm chứng toán học vừa chặn lỗi logic, vừa giúp chương trình chạy nhanh hơn.
+Ở các ngôn ngữ an toàn bộ nhớ thông thường, truy cập theo chỉ số cần chèn bounds check lúc chạy để tránh đọc ngoài vùng nhớ. Trong hàm \texttt{at} trên, thuộc tính \texttt{\#[total]} khẳng định hàm luôn kết thúc và không phát sinh lỗi khi chạy với mọi đầu vào hợp lệ, còn mệnh đề \texttt{ensures} cam kết giá trị trả về \texttt{result.now} đúng là phần tử tại vị trí \texttt{index} của mảng \texttt{self.now}. Nhờ điều kiện \texttt{requires} buộc mọi nơi gọi hàm phải chứng minh sẵn \texttt{index < length self.now} ngay ở bước biên dịch, phần thân có thể dùng thẳng con trỏ thô trong khối \texttt{unsafe} mà không cần kiểm tra biên lúc chạy. Kiểm chứng toán học nhờ vậy vừa chặn lỗi logic, vừa giúp chương trình chạy nhanh hơn.
 
 \subsection{Chuỗi biên dịch và kiểm chứng xuống tận mã máy}
 
-Rattle định nghĩa ngữ nghĩa hình thức đầy đủ trên tầng biểu diễn trung gian MIR. Hợp đồng của từng hàm được chuyển thành các proof obligations trên MIR, rồi các backend đã kiểm chứng hạ xuống mã máy x86-64 Linux kèm chứng minh bảo toàn ngữ nghĩa (Hình 1). Lưu ý rằng bước dịch từ mã nguồn bề mặt sang MIR hiện vẫn thuộc phần trusted, do ngôn ngữ bề mặt chưa có ngữ nghĩa hình thức độc lập.
+Rattle định nghĩa ngữ nghĩa hình thức đầy đủ trên tầng biểu diễn trung gian MIR. Hợp đồng của từng hàm được chuyển thành các proof obligations trên MIR, rồi các backend (debug và tối ưu \texttt{O3}) đã kiểm chứng hạ xuống mã máy x86-64 Linux kèm chứng minh bảo toàn ngữ nghĩa (Hình~\ref{fig:pipeline}). Lưu ý rằng bước dịch từ mã nguồn bề mặt sang MIR hiện vẫn thuộc phần trusted, do ngôn ngữ bề mặt chưa có ngữ nghĩa hình thức độc lập.
 
 \begin{figure}[htbp]
 \centering
@@ -175,6 +174,7 @@ Rattle định nghĩa ngữ nghĩa hình thức đầy đủ trên tầng biểu
     \draw[arr] (S3.south) -- (S4.north);
 \end{tikzpicture}
 \caption{Chuỗi biên dịch và kiểm chứng hình thức khép kín trong Rattle.}
+\label{fig:pipeline}
 \end{figure}
 
 % ============================================================
@@ -191,7 +191,8 @@ Dù vậy, chính Anthropic nêu rõ các giới hạn hiện tại của dự �
 \begin{itemize}[label=-, leftmargin=1.4em, itemsep=3pt]
     \item Chỉ là bản research preview, không duy trì lâu dài và không nhận đóng góp cộng đồng.
     \item Cả Rattle lẫn AnTT đều chưa qua kiểm toán bảo mật và đã biết có lỗ hổng, nên không dùng cho môi trường triển khai thực tế hay kiểm chứng mã không đáng tin cậy.
-    \item Mới hỗ trợ Linux x86-64 không dùng \texttt{glibc}, quản lý dạng monorepo bằng Bazel, chưa có kho gói, và chưa chứng minh loại trừ tràn ngăn xếp, tràn heap hay tính constant-time.
+    \item Mới hỗ trợ Linux x86-64 không dùng \texttt{glibc}, quản lý dạng monorepo bằng Bazel và chưa có kho gói riêng.
+    \item Chưa chứng minh loại trừ tràn ngăn xếp, tràn heap hay tính constant-time; đồng thời \texttt{x86-model} hiện mới được kiểm thử đối chiếu với phần cứng và nhân Linux thật chứ chưa được chứng minh hình thức.
 \end{itemize}
 
 % ============================================================
