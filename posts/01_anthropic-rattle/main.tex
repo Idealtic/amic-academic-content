@@ -5,6 +5,7 @@
 \usepackage{fontspec}
 \setmainfont{Latin Modern Roman}
 \usepackage[vietnamese]{babel}
+\usepackage{indentfirst}
 \usepackage{setspace}
 \usepackage{amsmath,amssymb}
 \usepackage{graphicx,enumitem}
@@ -17,8 +18,8 @@
 \usepackage{xcolor,listings}
 \usepackage[unicode,hidelinks]{hyperref}
 
-\setlength{\parindent}{0pt}
-\setlength{\parskip}{0.55em}
+\setlength{\parindent}{1.5em}
+\setlength{\parskip}{0.45em}
 \setstretch{1.15}
 
 \lstdefinelanguage{Rattle}{
@@ -141,32 +142,32 @@ Rattle định nghĩa ngữ nghĩa hình thức đầy đủ trên tầng biểu
 \begin{figure}[H]
 \centering
 \begin{tikzpicture}[
-    arr/.style={-{Stealth[length=5pt, width=3.6pt]}, draw=black!80, line width=0.65pt},
+    arr/.style={-{Stealth[length=6.5pt, width=4.8pt]}, draw=black!85, line width=0.85pt},
     box/.style={
         draw=black!80,
         fill=white,
-        line width=0.65pt,
+        line width=0.7pt,
         align=center,
         font=\small,
-        inner sep=5.5pt,
-        text width=11.6cm,
-        minimum height=0.92cm
+        inner sep=6pt,
+        text width=12.0cm,
+        minimum height=1.05cm
     },
-    endbox/.style={box, line width=0.95pt}
+    endbox/.style={box, line width=1.0pt}
 ]
-    \node[box] (S1) at (0, 0)
+    \node[box] (S1)
         {Mã nguồn Rattle và hợp đồng toán học\\[2pt]
         Gắn trực tiếp \texttt{requires} / \texttt{ensures} bằng AnTT};
 
-    \node[box] (S2) at (0, -1.75)
+    \node[box, below=0.85cm of S1] (S2)
         {Tầng biểu diễn trung gian MIR\\[2pt]
         Chuyển hợp đồng từng hàm thành các proof obligations};
 
-    \node[box] (S3) at (0, -3.50)
+    \node[box, below=0.85cm of S2] (S3)
         {Kiểm chứng AnTT và backend tối ưu \texttt{O3}\\[2pt]
         Chứng minh đúng với mọi đầu vào và bảo toàn ngữ nghĩa khi tối ưu};
 
-    \node[endbox] (S4) at (0, -5.25)
+    \node[endbox, below=0.85cm of S3] (S4)
         {Tệp thực thi x86-64 Linux\\[2pt]
         Kiểm chứng xuống tận từng byte trên mô hình hình thức \texttt{x86-model}};
 
