@@ -11,6 +11,7 @@
 \usepackage{eso-pic,tikz}
 \usetikzlibrary{arrows.meta, positioning}
 \usepackage{booktabs,tabularx}
+\usepackage{float}
 \usepackage{caption}
 \captionsetup{font=small, labelfont=normalfont}
 \usepackage{xcolor,listings}
@@ -98,7 +99,7 @@ Khác với nhiều ngôn ngữ kiểm chứng hình thức thường phải hy 
 
 Kho mã nguồn \texttt{anthropics/rattle} gồm ba thành phần chính:
 
-\begin{table}[htbp]
+\begin{table}[H]
 \centering
 \small
 \renewcommand{\arraystretch}{1.22}
@@ -137,7 +138,7 @@ pub fn at(&self, index: usize) -> &T
 
 Rattle định nghĩa ngữ nghĩa hình thức đầy đủ trên tầng biểu diễn trung gian MIR. Hợp đồng của từng hàm được chuyển thành các proof obligations trên MIR, rồi các backend (debug và tối ưu \texttt{O3}) đã kiểm chứng hạ xuống mã máy x86-64 Linux kèm chứng minh bảo toàn ngữ nghĩa (Hình~\ref{fig:pipeline}). Lưu ý rằng bước dịch từ mã nguồn bề mặt sang MIR hiện vẫn thuộc phần trusted, do ngôn ngữ bề mặt chưa có ngữ nghĩa hình thức độc lập.
 
-\begin{figure}[htbp]
+\begin{figure}[H]
 \centering
 \begin{tikzpicture}[
     arr/.style={-{Stealth[length=5pt, width=3.6pt]}, draw=black!80, line width=0.65pt},
@@ -147,9 +148,9 @@ Rattle định nghĩa ngữ nghĩa hình thức đầy đủ trên tầng biểu
         line width=0.65pt,
         align=center,
         font=\small,
-        inner sep=6.5pt,
+        inner sep=5.5pt,
         text width=11.6cm,
-        minimum height=1.02cm
+        minimum height=0.92cm
     },
     endbox/.style={box, line width=0.95pt}
 ]
@@ -157,15 +158,15 @@ Rattle định nghĩa ngữ nghĩa hình thức đầy đủ trên tầng biểu
         {Mã nguồn Rattle và hợp đồng toán học\\[2pt]
         Gắn trực tiếp \texttt{requires} / \texttt{ensures} bằng AnTT};
 
-    \node[box] (S2) at (0, -2.00)
+    \node[box] (S2) at (0, -1.75)
         {Tầng biểu diễn trung gian MIR\\[2pt]
         Chuyển hợp đồng từng hàm thành các proof obligations};
 
-    \node[box] (S3) at (0, -4.00)
+    \node[box] (S3) at (0, -3.50)
         {Kiểm chứng AnTT và backend tối ưu \texttt{O3}\\[2pt]
         Chứng minh đúng với mọi đầu vào và bảo toàn ngữ nghĩa khi tối ưu};
 
-    \node[endbox] (S4) at (0, -6.00)
+    \node[endbox] (S4) at (0, -5.25)
         {Tệp thực thi x86-64 Linux\\[2pt]
         Kiểm chứng xuống tận từng byte trên mô hình hình thức \texttt{x86-model}};
 
