@@ -1,0 +1,205 @@
+% !TeX program = lualatex
+\documentclass[12pt,a4paper]{article}
+
+\usepackage[margin=25mm]{geometry}
+\usepackage{fontspec}
+\setmainfont{Latin Modern Roman}
+\usepackage[vietnamese]{babel}
+\usepackage{indentfirst}
+\usepackage{setspace}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx,enumitem}
+\usepackage{eso-pic,tikz}
+\usetikzlibrary{arrows.meta, positioning}
+\usepackage{booktabs,tabularx}
+\usepackage{float}
+\usepackage{caption}
+\captionsetup{font=small, labelfont=normalfont}
+\usepackage{xcolor,listings}
+\usepackage[unicode,hidelinks]{hyperref}
+
+\setlength{\parindent}{1.5em}
+\setlength{\parskip}{0.45em}
+\setstretch{1.15}
+
+\lstdefinelanguage{Rattle}{
+  morekeywords={pub,fn,requires,ensures,unsafe,let,mut,return,if,else,while,for,in,struct,enum,impl,trait,use,mod,where},
+  sensitive=true,
+  morecomment=[l]{//},
+  morecomment=[s]{/*}{*/},
+  morestring=[b]"
+}
+
+\lstset{
+  language=Rattle,
+  basicstyle=\ttfamily\small,
+  keywordstyle=\bfseries,
+  commentstyle=\itshape\color{black!60},
+  backgroundcolor=\color{black!3},
+  frame=single,
+  rulecolor=\color{black!65},
+  framesep=6pt,
+  xleftmargin=4pt,
+  xrightmargin=4pt,
+  breaklines=true,
+  showstringspaces=false,
+  tabsize=4
+}
+
+\newcommand{\AMICWatermark}[1]{%
+  \AddToShipoutPictureBG{%
+    \AtPageCenter{%
+      \begin{tikzpicture}[overlay]
+        \node[opacity=0.08, inner sep=0pt] at (0,0)
+          {\includegraphics[width=0.55\paperwidth]{#1}};
+      \end{tikzpicture}%
+    }%
+  }%
+}
+
+% Đường dẫn tính từ thư mục chạy LuaLaTeX.
+\IfFileExists{../../templates/logo.jpg}{%
+  \AMICWatermark{../../templates/logo.jpg}%
+}{%
+  \IfFileExists{templates/logo.jpg}{%
+    \AMICWatermark{templates/logo.jpg}%
+  }{%
+    \IfFileExists{logo.jpg}{%
+      \AMICWatermark{logo.jpg}%
+    }{%
+      \PackageWarningNoLine{amic-template}{AMIC logo not found}%
+    }%
+  }%
+}
+
+\begin{document}
+
+\begin{center}
+    {\Large\bfseries RATTLE:\\[4pt]
+    NGÔN NGỮ LẬP TRÌNH MỚI CỦA ANTHROPIC}
+\end{center}
+\vspace{6pt}
+
+% ============================================================
+\section{Bối cảnh ra đời}
+
+Suốt nhiều năm, nhiều đội kỹ thuật ưu tiên các ngôn ngữ dễ viết như Python để ra sản phẩm nhanh, chấp nhận đánh đổi một phần hiệu năng. Khi AI dần đảm nhiệm phần lớn việc viết mã, độ khó cú pháp không còn là rào cản chính; trọng tâm chuyển sang tốc độ thực thi và độ tin cậy, kéo theo xu hướng dịch chuyển sang Rust.
+
+Rust giải quyết tốt bài toán tốc độ và an toàn bộ nhớ, nhưng lại vướng hai điểm nghẽn khi làm việc cùng AI agent:
+\begin{itemize}[label=-, leftmargin=1.4em, itemsep=3pt]
+    \item Biên dịch chậm, làm kéo dài vòng lặp viết, chạy thử và sửa lỗi sau mỗi thay đổi nhỏ.
+    \item Trình biên dịch thông thường chỉ bắt được lỗi cú pháp và kiểu dữ liệu; lỗi logic trong thuật toán vẫn có thể lọt qua nếu bộ kiểm thử chưa phủ đủ trường hợp.
+\end{itemize}
+
+Nhắm thẳng vào hai điểm nghẽn đó, Anthropic công khai mã nguồn Rattle trên GitHub dưới dạng research preview. Rattle có cú pháp gần giống Rust nhưng tích hợp sẵn dependent types để kiểm chứng hình thức chương trình từ đầu tới cuối, xuống tận từng byte mã máy chạy trên Linux x86-64.
+
+% ============================================================
+\section{Kiến trúc và mục tiêu thiết kế}
+
+Khác với nhiều ngôn ngữ kiểm chứng hình thức thường phải hy sinh tốc độ biên dịch hoặc hiệu năng chạy, Rattle nhắm tới cả ba yếu tố cùng lúc: bản build debug nhanh hơn Rust khoảng 10 lần, biên dịch incremental dưới $100\,\text{ms}$, và backend tối ưu hóa mức \texttt{O3} đã kiểm chứng cho hiệu năng ngang ngửa \texttt{LLVM O3}. Ngôn ngữ giữ mức biểu đạt tầng thấp để viết nhân hệ điều hành, driver, runtime hay hệ thống phân tán.
+
+Kho mã nguồn \texttt{anthropics/rattle} gồm ba thành phần chính:
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.22}
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+    \toprule
+    Thư mục & Vai trò trong chuỗi kiểm chứng \\
+    \midrule
+    \texttt{rattle/} & Trình biên dịch Rattle, logic chương trình theo hướng RustBelt/Iris, thư viện chuẩn và các bản thử nghiệm. \\
+    \texttt{antt/} & AnTT: lý thuyết kiểu khối lập phương (cubical type theory) và trình trợ lý chứng minh dùng để viết hợp đồng và kiểm tra chứng minh. \\
+    \texttt{x86-model/} & Mô hình hình thức của bộ xử lý x86-TSO và tiến trình Linux, làm đích chứng minh cho mã máy đầu ra. \\
+    \bottomrule
+\end{tabularx}
+\caption{Ba thành phần cốt lõi trong kho mã nguồn \texttt{anthropics/rattle}.}
+\end{table}
+
+% ============================================================
+\section{Kiểm chứng hàm bằng hợp đồng toán học}
+
+\subsection{Tiền điều kiện và hậu điều kiện ngay trong mã nguồn}
+
+Trong Rattle, mỗi hàm có thể gắn điều kiện \texttt{requires} cho đầu vào và \texttt{ensures} cho đầu ra viết bằng AnTT. Nếu trình biên dịch không chứng minh được đoạn mã luôn thỏa hợp đồng với mọi đầu vào hợp lệ, quá trình build sẽ dừng ngay thay vì để lỗi lọt sang lúc chạy. Xét ví dụ hàm truy cập phần tử của mảng động \texttt{Vec}:
+
+\begin{lstlisting}
+#[total]
+pub fn at(&self, index: usize) -> &T
+    requires { index < length self.now }
+    ensures { specs.IsAt self.now index result.now }
+{
+    unsafe { &*self.buffer.as_ptr().add(index) }
+}
+\end{lstlisting}
+
+Ở các ngôn ngữ an toàn bộ nhớ thông thường, truy cập theo chỉ số cần chèn bounds check lúc chạy để tránh đọc ngoài vùng nhớ. Trong hàm \texttt{at} trên, thuộc tính \texttt{\#[total]} khẳng định hàm luôn kết thúc và không phát sinh lỗi khi chạy với mọi đầu vào hợp lệ, còn mệnh đề \texttt{ensures} cam kết giá trị trả về \texttt{result.now} đúng là phần tử tại vị trí \texttt{index} của mảng \texttt{self.now}. Nhờ điều kiện \texttt{requires} buộc mọi nơi gọi hàm phải chứng minh sẵn \texttt{index < length self.now} ngay ở bước biên dịch, phần thân có thể dùng thẳng con trỏ thô trong khối \texttt{unsafe} mà không cần kiểm tra biên lúc chạy. Kiểm chứng toán học nhờ vậy vừa chặn lỗi logic, vừa giúp chương trình chạy nhanh hơn.
+
+\subsection{Chuỗi biên dịch và kiểm chứng xuống tận mã máy}
+
+Rattle định nghĩa ngữ nghĩa hình thức đầy đủ trên tầng biểu diễn trung gian MIR. Hợp đồng của từng hàm được chuyển thành các proof obligations trên MIR, rồi các backend (debug và tối ưu \texttt{O3}) đã kiểm chứng hạ xuống mã máy x86-64 Linux kèm chứng minh bảo toàn ngữ nghĩa (Hình~\ref{fig:pipeline}). Lưu ý rằng bước dịch từ mã nguồn bề mặt sang MIR hiện vẫn thuộc phần trusted, do ngôn ngữ bề mặt chưa có ngữ nghĩa hình thức độc lập.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    arr/.style={-{Stealth[length=6.5pt, width=4.8pt]}, draw=black!85, line width=0.85pt},
+    box/.style={
+        draw=black!80,
+        fill=white,
+        line width=0.7pt,
+        align=center,
+        font=\small,
+        inner sep=6pt,
+        text width=12.0cm,
+        minimum height=1.05cm
+    },
+    endbox/.style={box, line width=1.0pt}
+]
+    \node[box] (S1)
+        {Mã nguồn Rattle và hợp đồng toán học\\[2pt]
+        Gắn trực tiếp \texttt{requires} / \texttt{ensures} bằng AnTT};
+
+    \node[box, below=0.85cm of S1] (S2)
+        {Tầng biểu diễn trung gian MIR\\[2pt]
+        Chuyển hợp đồng từng hàm thành các proof obligations};
+
+    \node[box, below=0.85cm of S2] (S3)
+        {Kiểm chứng AnTT và backend tối ưu \texttt{O3}\\[2pt]
+        Chứng minh đúng với mọi đầu vào và bảo toàn ngữ nghĩa khi tối ưu};
+
+    \node[endbox, below=0.85cm of S3] (S4)
+        {Tệp thực thi x86-64 Linux\\[2pt]
+        Kiểm chứng xuống tận từng byte trên mô hình hình thức \texttt{x86-model}};
+
+    \draw[arr] (S1.south) -- (S2.north);
+    \draw[arr] (S2.south) -- (S3.north);
+    \draw[arr] (S3.south) -- (S4.north);
+\end{tikzpicture}
+\caption{Chuỗi biên dịch và kiểm chứng hình thức khép kín trong Rattle.}
+\label{fig:pipeline}
+\end{figure}
+
+% ============================================================
+\section{Các bản thử nghiệm nổi bật và giới hạn hiện tại}
+
+Trong kho mã nguồn, Anthropic đính kèm ba bản thử nghiệm đáng chú ý viết bằng Rattle:
+\begin{itemize}[label=-, leftmargin=1.4em, itemsep=3pt]
+    \item Trình biên dịch \texttt{exprc} biên dịch biểu thức ra tệp thực thi x86, kèm định lý khẳng định chạy chuỗi byte sinh ra trên Linux luôn in đúng kết quả của trình thông dịch mẫu.
+    \item Thư viện giải nén \texttt{zlib} chạy nhanh hơn \texttt{libdeflate} khoảng $1{,}5$ lần trong đo đạc sơ bộ; ba phiên bản cài đặt khớp cùng đặc tả 500 dòng và chứng minh luôn cả mã hợp ngữ AVX-512 nhúng trực tiếp.
+    \item Bộ dò tia \texttt{ray\_tracer} chứng minh xuyên suốt từ mô hình vật lý trên số thực xuống dấu phẩy động, SIMD và đa luồng.
+\end{itemize}
+
+Dù vậy, chính Anthropic nêu rõ các giới hạn hiện tại của dự án:
+\begin{itemize}[label=-, leftmargin=1.4em, itemsep=3pt]
+    \item Chỉ là bản research preview, không duy trì lâu dài và không nhận đóng góp cộng đồng.
+    \item Cả Rattle lẫn AnTT đều chưa qua kiểm toán bảo mật và đã biết có lỗ hổng, nên không dùng cho môi trường triển khai thực tế hay kiểm chứng mã không đáng tin cậy.
+    \item Mới hỗ trợ Linux x86-64 không dùng \texttt{glibc}, quản lý dạng monorepo bằng Bazel và chưa có kho gói riêng.
+    \item Chưa chứng minh loại trừ tràn ngăn xếp, tràn heap hay tính constant-time; đồng thời \texttt{x86-model} hiện mới được kiểm thử đối chiếu với phần cứng và nhân Linux thật chứ chưa được chứng minh hình thức.
+\end{itemize}
+
+% ============================================================
+\section{Tài liệu tham khảo}
+
+Anthropic, \emph{Rattle -- A Rust-like, dependently-typed systems programming language}, GitHub: \url{https://github.com/anthropics/rattle}.
+
+\end{document}
